@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DuckDB 本地工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28"><path d="M16 2 29 9v14L16 30 3 23V9L16 2Z" fill="#ffe600" stroke="#1b2436" stroke-width="2"/><path d="M10 12h12M10 17h12M10 22h8" stroke="#1b2436" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">DuckDB 本地工作台</div>
+          <div class="brand-sub">浏览器内运行的 SQL 分析工具</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="privacy-pill"><span class="lock-dot"></span> 数据仅在本机浏览器内处理</span>
+        <span class="engine-chip" id="engineChip"><span class="engine-dot"></span><span id="engineText">正在启动引擎…</span></span>
+        <button class="icon-btn" id="helpBtn" title="使用说明" aria-label="使用说明">?</button>
+        <button class="icon-btn" id="sidebarToggle" title="显示/隐藏侧边栏" aria-label="显示或隐藏侧边栏">☰</button>
+      </div>
+    </header>
+
+    <div class="workbench">
+      <aside class="sidebar" id="sidebar">
+        <section class="side-panel data-panel">
+          <div class="panel-heading">
+            <h2>数据表</h2>
+            <span class="count-badge" id="tableCount">0</span>
+          </div>
+          <button class="btn btn-primary btn-block" id="importBtn">＋ 导入本地文件</button>
+          <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,.parquet,.pq" multiple hidden>
+          <button class="btn btn-outline btn-block" id="openDbBtn">打开本地 .duckdb（只读）</button>
+          <input type="file" id="dbFileInput" accept=".duckdb,.db" hidden>
+          <button class="btn btn-outline btn-block" id="demoBtn">载入示例数据</button>
+          <button class="btn btn-outline btn-block" id="memoryBtn" hidden>↩ 返回内存数据库</button>
+          <div class="tree" id="tableTree">
+            <div class="tree-empty">暂无数据表，导入文件或载入示例数据后即可查询。</div>
+          </div>
+          <p class="side-note">数据文件支持 CSV / TSV / JSON / JSONL / Parquet；也可用只读方式打开本地 DuckDB 库文件。</p>
+        </section>
+
+        <section class="side-panel history-panel">
+          <div class="panel-heading">
+            <h2>查询历史</h2>
+            <button class="link-btn" id="clearHistoryBtn">清空</button>
+          </div>
+          <div class="history-list" id="historyList">
+            <div class="tree-empty">执行过的 SQL 会显示在这里。</div>
+          </div>
+        </section>
+      </aside>
+
+      <main class="main-area">
+        <div class="tabs-bar">
+          <div class="query-tabs" id="queryTabs"></div>
+          <button class="tab-add" id="newTabBtn" title="新建查询标签页">＋</button>
+          <div class="tabs-spacer"></div>
+          <button class="btn btn-mini" id="saveSqlBtn" title="将当前 SQL 保存为 .sql 文件">保存 SQL</button>
+        </div>
+
+        <section class="editor-section">
+          <div class="editor-toolbar">
+            <div class="editor-title">SQL 编辑器 <span class="kbd-hint">Ctrl/⌘ + Enter 执行</span></div>
+            <div class="editor-actions">
+              <select class="select" id="exampleSelect" aria-label="插入示例 SQL">
+                <option value="">插入示例 SQL…</option>
+                <option value="aggregate">分组聚合</option>
+                <option value="series">生成序列</option>
+                <option value="window">窗口函数</option>
+                <option value="preview">预览数据表</option>
+              </select>
+              <button class="btn btn-mini" id="clearEditorBtn">清空</button>
+              <button class="btn btn-run" id="runBtn" title="执行当前 SQL (Ctrl/⌘ + Enter)">▶ 执行查询</button>
+            </div>
+          </div>
+          <div class="editor-wrap">
+            <div class="line-numbers" id="lineNumbers" aria-hidden="true">1</div>
+            <textarea id="sqlEditor" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="在此输入 SQL，例如：SELECT 42 AS 答案;"></textarea>
+          </div>
+        </section>
+
+        <section class="results-section">
+          <div class="results-head">
+            <div class="result-tabs">
+              <button class="result-tab active" data-view="result">查询结果</button>
+              <button class="result-tab" data-view="schema">列结构</button>
+            </div>
+            <div class="result-tools">
+              <span class="result-meta" id="resultMeta">尚未执行查询</span>
+              <button class="btn btn-mini" id="exportCsvBtn">导出 CSV</button>
+              <button class="btn btn-mini" id="exportJsonBtn">导出 JSON</button>
+              <button class="btn btn-mini" id="exportParquetBtn">导出 Parquet</button>
+            </div>
+          </div>
+          <div class="result-body" id="resultBody">
+            <div class="empty-state">
+              <div class="empty-icon">⌁</div>
+              <div class="empty-title">结果将显示在这里</div>
+              <div class="empty-desc">输入 SQL 并执行，或点击左侧「载入示例数据」快速体验。</div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="statusbar">
+          <span id="statusEngine">引擎：启动中…</span>
+          <span id="statusCursor">行 1 · 列 1</span>
+          <span id="statusRows">— 行</span>
+          <span id="statusTime">— ms</span>
+          <span class="status-spacer"></span>
+          <span>DuckDB-Wasm · 内存数据库 · 无网络请求</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay"><div class="drop-card">松开鼠标即可打开文件<br><span>CSV · JSON · Parquet · DuckDB（只读）</span></div></div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <dialog class="modal" id="helpModal">
+    <div class="modal-head">
+      <h3>使用说明</h3>
+      <button class="icon-btn" id="closeHelpBtn" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <h4>隐私与安全</h4>
+      <p>本工具基于官方 DuckDB-Wasm。引擎以 WebAssembly 形式运行在当前浏览器进程中，SQL 解析、数据导入与查询全部在浏览器内存里完成；页面不会把你的文件或查询结果发送到任何服务器。关闭页面后，内存中的数据即被释放。</p>
+      <h4>可以做什么</h4>
+      <ul>
+        <li>导入本地 CSV / TSV / JSON / JSONL / Parquet 文件，自动生成数据表；也可以把文件拖到页面上。</li>
+        <li>以只读方式打开本地 .duckdb 文件：文件会被复制到浏览器的私有存储（OPFS）后打开，原文件不会被修改。</li>
+        <li>编写并执行 SQL，支持多查询标签页、查询历史、列结构查看与结果导出。</li>
+        <li>导出 CSV、JSON、Parquet；CSV 与 Parquet 由 DuckDB 直接生成完整结果。</li>
+      </ul>
+      <h4>打开本地 DuckDB 文件的注意事项</h4>
+      <ul>
+        <li>打开库文件会关闭当前内存数据库，先导出需要保留的数据。</li>
+        <li>请先在本机 DuckDB 执行 <kbd>CHECKPOINT</kbd>，确保没有未合并的 WAL，否则可能读不到最新数据。</li>
+        <li>只读模式下不能建表、插入或删除；本工具不支持写回原文件。</li>
+        <li>DuckDB 存储格式不保证跨版本兼容，未来更新版本生成的库可能无法打开；本工具引擎为 v2.0.1，可读取存储版本 64–69（DuckDB 1.x 与 2.x）。</li>
+        <li>需要支持 OPFS 的浏览器（Chrome / Edge 等），并通过本地 HTTP 服务访问本页面。</li>
+      </ul>
+      <h4>快捷键</h4>
+      <ul>
+        <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd>：执行当前 SQL</li>
+        <li><kbd>Tab</kbd>：在编辑器中插入两个空格</li>
+      </ul>
+      <h4>使用提示</h4>
+      <ul>
+        <li>结果表格最多显示前 1000 行以保证流畅，导出功能不受此限制。</li>
+        <li>浏览器对单个页面有内存上限（通常约 2–4 GB），超大文件建议先筛选再导入。</li>
+        <li>本工具无需联网：DuckDB-Wasm 的运行文件已随工具一起提供。</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.bundle.js"></script>
+</body>
+</html>
